@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>2026 · A year on the water · Parker Cowles</title>
+<meta name="description" content="A tap-through year in review: six chapters of 2026, told on the water. Real photos, real numbers.">
+<meta property="og:title" content="2026 · A year on the water">
+<meta property="og:description" content="A tap-through year in review: six chapters of 2026, told on the water. Real photos, real numbers.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://parkerjcowles-wq.github.io/year-in-review-2026/cover.jpg">
+<meta property="og:url" content="https://parkerjcowles-wq.github.io/year-in-review-2026/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#07090c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="viewport">
+  <div id="stage" role="application" aria-label="2026 year in review. Tap or press the right arrow to continue, left arrow to go back.">
+    <canvas id="sea" aria-hidden="true"></canvas>
+    <div id="film" aria-hidden="true"></div>
+    <div id="tally" aria-hidden="true"></div>
+    <div id="overlay">
+      <div class="slate"><span id="label"></span><span>2026</span></div>
+      <h1 id="line"></h1>
+    </div>
+    <div id="flash" aria-hidden="true"></div>
+    <div id="cards"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <button id="snd" type="button" aria-pressed="false" aria-label="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+    <audio id="score" src="audio/score.mp3" loop preload="none"></audio>
+    <div id="tcard" aria-hidden="true"><div id="tc-act"></div><div id="tc-name"></div><div id="tc-months"></div></div>
+    <div id="end"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div id="open"><div class="o-year">2026</div><div class="o-title">A year on the water</div><div class="o-by">Parker Cowles</div>
+      <a id="song" href="https://open.spotify.com/track/6mFkJmJqdDVQ1REhVfGgd1" target="_blank" rel="noopener">
+        <span class="s-k">Best with the song</span><span class="s-t">Wish You Were Here</span><span class="s-a">Pink Floyd · plays in Spotify</span></a>
+      <div class="o-go" id="o-go">Tap to play · sound on</div></div>
+  </div>
+  <div id="live" class="sr" aria-live="polite"></div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
