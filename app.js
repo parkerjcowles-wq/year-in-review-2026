@@ -67,8 +67,17 @@ const reels = [...$('cards').children].map(el => ({ el, shots: [...el.children] 
 // photos are shown whole: full stage width, natural height, set a little above centre so the
 // lower third has room; a blurred copy of the same photo fills the rest of the frame
 const W = 390;
+// every photo fills the vertical frame: a wide one is shown at full height and the camera pans across it
 function placePhoto(img) {
-  const H = SH;
+  const H = SH, ar = img.naturalWidth / img.naturalHeight;
+  if (ar > W / H) {
+    const w = Math.round(H * ar);
+    Object.assign(img.style, { height: `${H}px`, width: `${w}px`, top: '0px', left: '0px', right: 'auto' });
+    img.dataset.ov = w - W;
+    img.classList.add('full', 'wide');
+    return;
+  }
+  delete img.dataset.ov; img.classList.remove('wide'); img.style.width = ''; img.style.left = ''; img.style.right = '';
   const h = Math.min(H, W * img.naturalHeight / img.naturalWidth);
   img.style.height = `${h}px`;
   const hasText = !!img.closest('.shot').querySelector('.lower, .upper');
@@ -378,7 +387,12 @@ function frame(now, frozen) {
         const e = reduce ? 1 : eio(k) * 0.8 + k * 0.2;
         const sc = kb[0] + (kb[3] - kb[0]) * e, tx = kb[1] + (kb[4] - kb[1]) * e, ty = kb[2] + (kb[5] - kb[2]) * e;
         const bg = el.querySelector('.bg');
-        if (bg) {
+        if (m.dataset.ov) {
+          // wide photo: pan across it, the far edges kept a little out of frame
+          const ov = +m.dataset.ov, [pa, pb] = STORY[ri].shots[j].pan || (ov > 700 ? [0.12, 0.88] : [0.22, 0.78]);
+          const kp = frozen ? frozen.k : clamp((now - start0) / (PACE.SHOT + 900)), ep = reduce ? 0.5 : eio(kp) * 0.55 + kp * 0.45;
+          m.style.transform = `translateX(${-ov * (pa + (pb - pa) * ep)}px) scale(${1 + (sc - 1) * 0.3})`;
+        } else if (bg) {
           bg.style.transform = `translate(${tx}%, ${ty}%) scale(${1.25 + (sc - 1)})`;
           m.style.transform = `translate(${tx * 0.25}%, ${ty * 0.25}%) scale(${1 + (sc - 1) * 0.3})`;
         } else m.style.transform = `translate(${tx}%, ${ty}%) scale(${sc})`;
