@@ -38,7 +38,7 @@ addEventListener('resize', () => fit());
 // ---- reels (DOM)
 function textHTML(sh, s) {
   const chip = s && !sh.finale ? `<span class="ch" style="background:${s.tone[0]};color:${s.tone[1]}">${s.name}</span>` : '';
-  let h = `<div class="kick">${chip}${sh.kicker || ''}</div>`;
+  let h = `<div class="kick">${chip}${sh.kicker || ''}${sh.label ? `<span class="lab">${sh.label}</span>` : ''}</div>`;
   if (sh.num) h += `<div class="lower num"><div class="q">${sh.num.q}</div><div class="big" data-count="${sh.num.value}">0</div>
       <div class="unit">${sh.num.unit}</div><p>${sh.num.caption}</p><div class="src">${sh.num.source}</div></div>`;
   else if (sh.bars) {
@@ -131,26 +131,52 @@ function announce(i, phase) {
 }
 
 // ---- sound: the full shots carry their own water and voice; a quiet score runs under everything.
+// on a laptop the opening says click, not tap
+if (matchMedia('(hover: hover) and (pointer: fine)').matches && $('o-go')) $('o-go').textContent = 'Click to play · sound on';
 // Browsers only allow sound after a tap: the opening "Tap to play" turns it on; the button turns it off.
 let soundOn = false, pendingCut = 0, reelVoice = false;
-// "Play with the song": Wish You Were Here plays in Spotify (its own app or tab), so the score stays off and the clips keep their sound
-let songMode = false;
-const score = $('score');
+// ---- music: one track per chapter (audio/ch1-6.mp3), crossfading on each chapter's title card, like Wrapped
+// changing songs. Web Audio gain nodes carry the volume, because iPhones ignore an <audio> element's volume.
+const music = { ctx: null, tracks: [], last: -1 };
+const REC = new URLSearchParams(location.search).has('rec');   // the headless recorder: log switches, play nothing
+window.__music = [];
+function initMusic() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  music.ctx = new AC();
+  music.tracks = STORY.map((_, k) => {
+    const el = new Audio(`audio/ch${k + 1}.mp3`);
+    el.loop = true; el.preload = 'auto';
+    const g = music.ctx.createGain(); g.gain.value = 0;
+    music.ctx.createMediaElementSource(el).connect(g).connect(music.ctx.destination);
+    return { el, g, v: 0 };
+  });
+  // unlock every track inside the tap that turned sound on, so later chapters can start on their own
+  music.tracks.forEach((t, k) => { if (k) t.el.play().then(() => t.el.pause()).catch(() => {}); });
+}
 function setSound(on) {
   soundOn = on;
   film.sound(on);
   $('snd').setAttribute('aria-pressed', String(on));
-  if (on && !songMode) { score.volume = 0; score.play().catch(() => {}); } else score.pause();
+  if (REC) return;
+  if (on) { if (!music.ctx) initMusic(); music.ctx?.resume(); }
+  else music.tracks.forEach(t => { t.v = 0; t.g.gain.value = 0; t.el.pause(); });
 }
 $('snd').addEventListener('pointerup', e => { e.stopPropagation(); setSound(!soundOn); });
 $('snd').addEventListener('pointerdown', e => e.stopPropagation());
 // the score dips under any shot with its own sound, swells into the finale and fades on the end card
 function mixScore(i, now) {
-  if (!soundOn || score.paused) return;
+  if (REC && soundOn && music.last !== i) { music.last = i; window.__music.push({ t: performance.timeOrigin + performance.now(), k: i }); }
+  if (!soundOn || !music.ctx) return;
   const fin = i === STORY.length - 1 && story.phase === 'card' && STORY[i].shots[shot].finale;
-  const want = endAt ? 0 : film.playing(i) || reelVoice ? 0.12 : fin ? 0.6 : 0.42;
-  score.volume = clamp(score.volume + (want - score.volume) * (endAt ? 0.012 : 0.04));
-  if (endAt && now - endAt > 5000 && score.volume < 0.01) score.pause();
+  const level = film.playing(i) || reelVoice ? 0.22 : fin ? 0.95 : 0.72;
+  music.tracks.forEach((t, k) => {
+    const want = k === i ? (endAt ? (now - endAt < 2500 ? 0.8 : 0) : level) : 0;
+    if (want > 0 && t.el.paused) { t.el.play().catch(() => {}); window.__music.push({ t: performance.timeOrigin + performance.now(), k }); }
+    t.v += (want - t.v) * (endAt ? 0.015 : k === i ? 0.06 : 0.045);
+    if (want === 0 && t.v < 0.004 && !t.el.paused) { t.el.pause(); t.v = 0; }
+    t.g.gain.value = t.v;
+  });
 }
 
 function start() {
@@ -159,7 +185,7 @@ function start() {
   setSound(true);
   document.body.classList.add('playing');
   // the first title card waits for the opening title to lift
-  titleAt = sceneAt = performance.now() + 1700;
+  titleAt = sceneAt = performance.now() + 900;
 }
 $('end').innerHTML = `<div class="e-head">2026 · The year on one screen</div><div class="e-title">A year on<br>the water</div>
   <div class="e-pic"><img src="${SUMMARY.img}" alt="" loading="lazy"><span>${SUMMARY.imgKicker}</span></div>
@@ -167,13 +193,7 @@ $('end').innerHTML = `<div class="e-head">2026 · The year on one screen</div><d
   <div class="e-foot"><span class="moonline">Parker Cowles</span><button id="replay" type="button">Replay</button></div>`;
 $('replay').addEventListener('pointerup', e => { e.stopPropagation(); location.reload(); });
 $('replay').addEventListener('pointerdown', e => e.stopPropagation());
-const song = $('song');
-['pointerdown', 'pointerup'].forEach(t => song.addEventListener(t, e => e.stopPropagation()));
-song.addEventListener('click', () => {
-  songMode = true;
-  document.body.classList.add('song');
-  $('o-go').textContent = 'Song playing? Tap to start';
-});
+
 
 function input(dir) {
   if (STATIC) return;

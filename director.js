@@ -2,8 +2,8 @@
 export const PACE = {
   SHOT: 4200,        // a plain photo holds this long
   TEXT: 8000,        // a shot carrying words or a number holds longer
-  TITLE: 2400,       // chapter title card, black, before the chapter's film
-  AFTER_FILM: 2400,  // the chapter line holds over the tail after the full shot ends
+  TITLE: 1900,       // chapter title card, black, before the chapter's film
+  AFTER_FILM: 1200,  // the chapter line holds over the tail after the full shot ends
   SCENE_MAX: 16000,  // safety: a film that never reports its end still moves on
 };
 

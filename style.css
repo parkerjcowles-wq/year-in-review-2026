@@ -129,14 +129,7 @@ body.playing #open { opacity: 0; visibility: hidden; pointer-events: none; }
   animation: titleIn 1.4s ease 2s both, breathe 2.4s ease-in-out 3.4s infinite; }
 @keyframes titleIn { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
 body.still #open { display: none; }
-#song { position: absolute; bottom: 118px; white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 22px; text-decoration: none;
-  border: 1px solid rgba(236,230,220,.22); border-radius: 2px; color: var(--paper); animation: titleIn 1.4s ease 1.7s both; transition: border-color .3s, background .3s; }
-#song:hover, #song:focus-visible { border-color: var(--sun); background: rgba(236,230,220,.05); outline: none; }
-#song .s-k, #song .s-a { font: 9.5px var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--mist); }
-#song .s-t { font: italic 400 21px/1.1 var(--serif); color: var(--sun); }
-body.song #song { border-color: var(--sun); }
-body.song #song .s-k::after { content: ' · on'; color: var(--sun); }
-@media (prefers-reduced-motion: reduce) { #song { animation: none; } }
+
 @media (prefers-reduced-motion: reduce) { .o-year, .o-title, .o-by, .o-go { animation: none; } }
 
 /* chapter title card: a full colour field in the chapter's light, the season set huge, wiped on and off */
@@ -215,6 +208,9 @@ body.still .grain { animation: none; }
 @media (prefers-reduced-motion: reduce) { .grain { animation: none; } }
 body.still #overlay { transition: none; }
 body.still #end > * { transition: none; }
+.kick .lab { display: block; margin-top: 12px; max-width: 300px; font: 400 25px/1.12 var(--serif); letter-spacing: 0; text-transform: none; color: var(--paper);
+  text-shadow: 0 1px 18px rgba(0,0,0,.55); }
+.photo .shade:not(.deep) { background: linear-gradient(180deg, rgba(5,8,13,.62) 0, rgba(5,8,13,.18) 24%, rgba(5,8,13,0) 40%, rgba(5,8,13,0) 72%, rgba(5,8,13,.4) 100%); }
 .kick .ch { display: inline-block; font: 600 10px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; padding: 5px 8px 4px; border-radius: 3px; margin-right: 10px; vertical-align: 1px; }
 .o-bars { display: flex; gap: 6px; margin-top: 30px; }
 .o-bars i { width: 30px; height: 4px; border-radius: 2px; animation: barIn .9s cubic-bezier(.2,.7,.2,1) calc(1.5s + var(--k) * .09s) both; transform-origin: left; }
