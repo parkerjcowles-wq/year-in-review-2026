@@ -64,8 +64,8 @@ function shotHTML(sh, s) {
 }
 $('cards').innerHTML = STORY.map(s => `<div class="reel">${s.shots.map(sh => shotHTML(sh, s)).join('')}</div>`).join('');
 const reels = [...$('cards').children].map(el => ({ el, shots: [...el.children] }));
-// photos are shown whole: full stage width, natural height, set a little above centre so the
-// lower third has room; a blurred copy of the same photo fills the rest of the frame
+// photos: a wide (or 3:4) photo fills the frame at full height and pans; a photo narrower than the
+// stage keeps the older layout, whole and full width, over a blurred copy of itself
 const W = 390;
 // every photo fills the vertical frame: a wide one is shown at full height and the camera pans across it
 function placePhoto(img) {
@@ -139,7 +139,7 @@ function announce(i, phase) {
   $('live').textContent = phase === 'card' ? plainShot(reels[i].shots[shot]) : `${s.label}. ${s.line}`;
 }
 
-// ---- sound: the full shots carry their own water and voice; a quiet score runs under everything.
+// ---- sound: the full shots carry their own water and voice; a chapter track runs under everything.
 // on a laptop the opening says click, not tap
 if (matchMedia('(hover: hover) and (pointer: fine)').matches && $('o-go')) $('o-go').textContent = 'Click to play · sound on';
 // Browsers only allow sound after a tap: the opening "Tap to play" turns it on; the button turns it off.
@@ -152,17 +152,24 @@ window.__music = [];
 function initMusic() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
+  // iPhones mute Web Audio when the ringer switch is on silent; 'playback' plays like a video does
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   music.ctx = new AC();
   music.tracks = STORY.map((_, k) => {
     const el = new Audio(`audio/ch${k + 1}.mp3`);
-    el.loop = true; el.preload = 'auto';
+    el.loop = true; el.preload = k < 2 ? 'auto' : 'metadata';
     const g = music.ctx.createGain(); g.gain.value = 0;
     music.ctx.createMediaElementSource(el).connect(g).connect(music.ctx.destination);
     return { el, g, v: 0 };
   });
   // unlock every track inside the tap that turned sound on, so later chapters can start on their own
-  music.tracks.forEach((t, k) => { if (k) t.el.play().then(() => t.el.pause()).catch(() => {}); });
+  music.tracks.forEach((t, k) => { if (k) t.el.play().then(() => { if (t.v === 0) t.el.pause(); }).catch(() => {}); });
 }
+// a hidden tab stops the frame loop, so the music stops with it
+document.addEventListener('visibilitychange', () => {
+  if (!music.ctx) return;
+  if (document.hidden) music.ctx.suspend(); else if (soundOn) music.ctx.resume();
+});
 function setSound(on) {
   soundOn = on;
   film.sound(on);
@@ -173,7 +180,7 @@ function setSound(on) {
 }
 $('snd').addEventListener('pointerup', e => { e.stopPropagation(); setSound(!soundOn); });
 $('snd').addEventListener('pointerdown', e => e.stopPropagation());
-// the score dips under any shot with its own sound, swells into the finale and fades on the end card
+// the chapter track dips under any shot with its own sound, swells into the finale and fades on the end card
 function mixScore(i, now) {
   if (REC && soundOn && music.last !== i) { music.last = i; window.__music.push({ t: performance.timeOrigin + performance.now(), k: i }); }
   if (!soundOn || !music.ctx) return;
@@ -181,6 +188,7 @@ function mixScore(i, now) {
   const level = film.playing(i) || reelVoice ? 0.22 : fin ? 0.95 : 0.72;
   music.tracks.forEach((t, k) => {
     const want = k === i ? (endAt ? (now - endAt < 2500 ? 0.8 : 0) : level) : 0;
+    if (k === i + 1 && t.el.preload !== 'auto') t.el.preload = 'auto';   // fetch the next chapter's track one chapter ahead
     if (want > 0 && t.el.paused) { t.el.play().catch(() => {}); window.__music.push({ t: performance.timeOrigin + performance.now(), k }); }
     t.v += (want - t.v) * (endAt ? 0.015 : k === i ? 0.06 : 0.045);
     if (want === 0 && t.v < 0.004 && !t.el.paused) { t.el.pause(); t.v = 0; }
