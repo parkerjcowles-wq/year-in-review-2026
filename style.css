@@ -216,3 +216,31 @@ body.still #end > * { transition: none; }
 .o-bars i { width: 30px; height: 4px; border-radius: 2px; animation: barIn .9s cubic-bezier(.2,.7,.2,1) calc(1.5s + var(--k) * .09s) both; transform-origin: left; }
 @keyframes barIn { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .o-bars i { animation: none; } }
+
+/* wide screens (laptops): the stage fills the window. Vertical films and clips sit in a centre column
+   over a blurred, moving copy of themselves; photos are whole at full height (placePhoto) */
+.amb { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  filter: blur(30px) brightness(.5) saturate(1.15); transform: scale(1.25); }
+body.wide .amb { display: block; }
+body.wide #stage { border-radius: 0; }
+body.wide #sea { left: 50%; width: var(--colw); margin-left: calc(var(--colw) / -2); object-fit: cover; }
+body.wide .film video, body.wide .shot video.m { left: 50%; right: auto; width: var(--colw); margin-left: calc(var(--colw) / -2); }
+body.wide .film video { box-shadow: 0 0 80px rgba(0,0,0,.55); }
+body.wide #tally, body.wide .slate { left: 48px; right: 48px; }
+body.wide #line { left: 48px; right: auto; max-width: 560px; font-size: 54px; }
+body.wide .kick { left: 48px; top: 48px; }
+body.wide .kick .lab { max-width: 420px; font-size: 30px; }
+body.wide .lower { left: 48px; right: auto; width: 400px; bottom: 72px; }
+body.wide .upper.fin { left: 48px; right: auto; width: 400px; top: 110px; }
+body.wide .shot.plate .lower { left: 50%; width: 560px; margin-left: -280px; top: 34%; }
+body.wide .shot.plate .lower h2 { font-size: 54px; }
+body.wide .shot.plate .lower p { max-width: none; }
+body.wide #tcard { padding: 0 48px 92px; }
+body.wide #tc-act { left: 48px; }
+body.wide #tc-name { font-size: 220px; }
+body.wide #tcard::before { width: 760px; height: 760px; right: -120px; top: 40px; }
+body.wide #tcard::after { width: 320px; height: 320px; right: 60px; top: 260px; }
+body.wide #end { padding: 48px calc(50% - 330px) 40px; }
+body.wide .o-year { font-size: 180px; }
+body.wide .o-title { font-size: 44px; }
+body.wide #snd { right: 24px; bottom: 24px; }

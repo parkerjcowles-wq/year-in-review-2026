@@ -20,14 +20,25 @@ const CHAPTER_MS = 1800;    // sky crossfade between chapters
 const CUT_MS = 1300;        // the cut dissolves through a soft light into the reel
 const HOLD_MS = 350;        // a press this long pauses instead of tapping
 
-// Desktop: the 390x844 stage scales to fit the window. Phone portrait: the stage takes the full
-// screen width and stretches or shrinks in height to the visible area, so there are no side bars.
-let SH = 844;
+// Laptop or any landscape window: the stage is 844 tall and as wide as the window, so the film fills the
+// whole browser. Phone portrait: the stage takes the full screen width and stretches or shrinks in
+// height to the visible area. In between (a squarish window) the 390x844 stage scales to fit.
+let SH = 844, W = 390;
+const isWide = () => document.body.classList.contains('wide');
 function fit() {
-  const phone = !qs.has('frame') && innerWidth / innerHeight < 0.75;
-  const s = phone ? innerWidth / 390 : Math.min(innerWidth / 390, innerHeight / 844);
-  SH = phone ? Math.round(Math.min(1000, Math.max(620, innerHeight / s))) : 844;
+  const ar = innerWidth / innerHeight;
+  const phone = !qs.has('frame') && ar < 0.75, wide = !qs.has('frame') && ar >= 1;
+  let s;
+  if (wide) { s = innerHeight / 844; SH = 844; W = Math.round(innerWidth / s); }
+  else {
+    W = 390;
+    s = phone ? innerWidth / 390 : Math.min(innerWidth / 390, innerHeight / 844);
+    SH = phone ? Math.round(Math.min(1000, Math.max(620, innerHeight / s))) : 844;
+  }
   document.body.classList.toggle('phone', phone);
+  document.body.classList.toggle('wide', wide);
+  $('stage').style.width = `${W}px`;
+  $('stage').style.setProperty('--colw', `${Math.round(SH * 9 / 16)}px`);
   $('stage').style.height = `${SH}px`;
   $('stage').classList.toggle('short', SH < 740);
   $('stage').style.transform = `scale(${qs.has('frame') ? 1 : s})`;
@@ -56,7 +67,7 @@ function textHTML(sh, s) {
   return h;
 }
 function shotHTML(sh, s) {
-  const media = sh.video ? `<video class="m" src="${sh.video}" muted ${sh.sound ? '' : 'loop'} playsinline preload="${sh.sound ? 'none' : 'auto'}"${sh.poster ? ` poster="${sh.poster}"` : ''} style="object-position:${sh.pos}"></video>`
+  const media = sh.video ? `<canvas class="amb" width="48" height="27"></canvas><video class="m" src="${sh.video}" muted ${sh.sound ? '' : 'loop'} playsinline preload="${sh.sound ? 'none' : 'auto'}"${sh.poster ? ` poster="${sh.poster}"` : ''} style="object-position:${sh.pos}"></video>`
     : sh.img ? `<img class="bg" src="${sh.img}" alt="" loading="lazy"><img class="m" src="${sh.img}" alt="" loading="lazy">` : '';
   const cls = sh.scene ? 'shot scene-shot' : sh.plate ? 'shot plate' : sh.img ? 'shot photo' : 'shot';
   const deep = sh.num || sh.stat || sh.title || sh.bars || sh.lifts;
@@ -64,12 +75,17 @@ function shotHTML(sh, s) {
 }
 $('cards').innerHTML = STORY.map(s => `<div class="reel">${s.shots.map(sh => shotHTML(sh, s)).join('')}</div>`).join('');
 const reels = [...$('cards').children].map(el => ({ el, shots: [...el.children] }));
-// photos: a wide (or 3:4) photo fills the frame at full height and pans; a photo narrower than the
-// stage keeps the older layout, whole and full width, over a blurred copy of itself
-const W = 390;
-// every photo fills the vertical frame: a wide one is shown at full height and the camera pans across it
+// photos. On a wide screen every photo is shown whole at full height, centred over a blurred copy of
+// itself (only a photo wider than the window is cropped, at its sides). On a phone a wide photo fills
+// the frame at full height and the camera pans across it.
 function placePhoto(img) {
   const H = SH, ar = img.naturalWidth / img.naturalHeight;
+  if (isWide()) {
+    delete img.dataset.ov; img.classList.remove('wide'); img.classList.add('full');
+    const w = Math.round(H * ar);
+    Object.assign(img.style, { height: `${H}px`, width: `${w}px`, top: '0px', left: `${Math.round((W - w) / 2)}px`, right: 'auto' });
+    return;
+  }
   if (ar > W / H) {
     const w = Math.round(H * ar);
     Object.assign(img.style, { height: `${H}px`, width: `${w}px`, top: '0px', left: '0px', right: 'auto' });
@@ -105,6 +121,21 @@ let shot = 0, shotAt = 0, backed = false;
 let curIdx = 0, prevIdx = -1, prevShot = 0;
 let started = STATIC, titleAt = -1e9, sceneAt = 0, endAt = 0;
 const film = createFilm($('film'), STORY);
+// wide screens: the vertical films and clips sit in a centre column; a tiny canvas, blurred by CSS, fills
+// the sides with the moving colours of whatever is playing
+document.querySelectorAll('#film .film').forEach(w => w.insertAdjacentHTML('afterbegin', '<canvas class="amb" width="48" height="27"></canvas>'));
+const ambs = [...document.querySelectorAll('canvas.amb')].map(c => ({ c, x: c.getContext('2d'), layer: c.closest('.film, .shot'), vids: [...c.parentElement.querySelectorAll('video')] }));
+function drawAmb() {
+  if (!isWide()) return;
+  ambs.forEach(a => {
+    if (!(+a.layer.style.opacity > 0) || a.layer.closest('.reel')?.style.visibility === 'hidden') return;
+    // a film chapter shows its full shot until it ends, then its loop
+    const v = a.vids.find(v => v.classList.contains('shotfilm') && !v.classList.contains('done')) || a.vids.find(v => !v.classList.contains('shotfilm'));
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    const ch = v.videoWidth * 27 / 48;   // a band across the middle of the clip, in the canvas's shape
+    try { a.x.drawImage(v, 0, (v.videoHeight - ch) / 2, v.videoWidth, ch, 0, 0, 48, 27); } catch (e) {}
+  });
+}
 const shotSeen = {};                 // `${i}:${j}` -> when the shot first appeared (Ken Burns continuity)
 
 const story = createStory({
@@ -162,8 +193,30 @@ function initMusic() {
     music.ctx.createMediaElementSource(el).connect(g).connect(music.ctx.destination);
     return { el, g, v: 0 };
   });
-  // unlock every track inside the tap that turned sound on, so later chapters can start on their own
-  music.tracks.forEach((t, k) => { if (k) t.el.play().then(() => { if (t.v === 0) t.el.pause(); }).catch(() => {}); });
+  // unlock every track inside the tap that turned sound on, so each chapter can start on its own later
+  // (iPhones refuse a play() that doesn't come from a tap, the first track included)
+  music.tracks.forEach(t => { t.el.play().then(() => { if (t.v === 0) t.el.pause(); }).catch(() => {}); });
+}
+// Same for the clips with sound (and Low Power Mode, which blocks even silent autoplay): a play() made
+// inside the first tap marks each element as started by the viewer, so it may play later by itself.
+// Only touch devices need it; desktop browsers remember the first click for the whole page.
+function unlockVideos() {
+  if (!matchMedia('(pointer: coarse)').matches) return;
+  document.querySelectorAll('video.shotfilm, #film .film:first-child video, .shot video[preload="none"]').forEach(v => {
+    if (!v.paused) return;
+    const p = v.play(); if (p) p.catch(() => {});
+    v.pause();
+  });
+}
+// any tap also restarts whatever should be moving on screen but was refused
+function kick() {
+  if (!started || STATIC || pausedAt) return;
+  const i = story.index;
+  if (film.has(i) && story.phase === 'scene' && performance.now() - titleAt >= PACE.TITLE) film.idle(i);
+  const v = story.phase === 'card' && reels[i].shots[shot]?.querySelector('video');
+  if (v && v.paused && !v.ended) v.play().catch(() => {});
+  const t = music.tracks[i];
+  if (soundOn && t && t.el.paused && t.v > 0) t.el.play().catch(() => {});
 }
 // a hidden tab stops the frame loop, so the music stops with it
 document.addEventListener('visibilitychange', () => {
@@ -200,6 +253,7 @@ function start() {
   if (started) return;
   started = true;
   setSound(true);
+  if (!REC) unlockVideos();
   document.body.classList.add('playing');
   // the first title card waits for the opening title to lift
   titleAt = sceneAt = performance.now() + 900;
@@ -263,11 +317,12 @@ $('stage').addEventListener('pointerup', e => {
   if (pausedAt) return resume();
   const r = $('stage').getBoundingClientRect();
   const left = (e.clientX - r.left) / r.width < 1 / 3;
+  kick();
   input(started && left ? -1 : 1);
 });
 addEventListener('keydown', e => {
-  if (['ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); input(1); }
-  if (e.key === 'ArrowLeft') input(-1);
+  if (['ArrowRight', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); kick(); input(1); }
+  if (e.key === 'ArrowLeft') { kick(); input(-1); }
 });
 
 // ---- frame
@@ -284,8 +339,8 @@ function frame(now, frozen) {
     if (tc.dataset.act !== s.act) {
       tc.dataset.act = s.act;
       $('tc-act').textContent = `Chapter ${s.act}`; $('tc-name').textContent = s.name; $('tc-months').textContent = s.months;
-      const nm = $('tc-name'); nm.style.fontSize = ''; const w = nm.scrollWidth, room = 342;
-      if (w > room) nm.style.fontSize = `${Math.floor(118 * room / w)}px`;
+      const nm = $('tc-name'); nm.style.fontSize = ''; const w = nm.scrollWidth, room = W - 48;
+      if (w > room) nm.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(nm).fontSize) * room / w)}px`;
       tc.style.setProperty('--tc-bg', s.tone[0]); tc.style.setProperty('--tc-fg', s.tone[1]);
     }
     const on = eo(clamp(title / 520)), off = eio(seg(title, PACE.TITLE - 620, PACE.TITLE));
@@ -342,7 +397,9 @@ function frame(now, frozen) {
   $('label').textContent = s.label; $('line').textContent = s.line;
 
   // the cut: a film dissolve through a soft warm light near the rod tip
-  const fa = clip ? coverPoint(clip.at, 390, SH) : scene.catchPoint || breachPos(1, scene.g.entry);
+  // (on a wide screen the film is a centre column)
+  const colW = isWide() ? SH * 9 / 16 : W;
+  const fa = clip ? (q => ({ x: q.x + (W - colW) / 2, y: q.y }))(coverPoint(clip.at, colW, SH)) : scene.catchPoint || breachPos(1, scene.g.entry);
   const fl = $('flash');
   if (phase === 'catching' && st.reveal > 0 && clip) {
     const g = eo(seg(st.reveal, 0, 0.3)), f = seg(st.reveal, 0.4, 1);
@@ -427,6 +484,8 @@ function frame(now, frozen) {
   ec.style.opacity = eio(ea);
   ec.classList.toggle('in', ea > 0.3);
   ec.style.pointerEvents = ea > 0.5 ? 'auto' : 'none';
+
+  drawAmb();
 
   // tally fills with the reel
   tallies.forEach((el, j) => {
