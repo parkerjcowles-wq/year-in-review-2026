@@ -41,7 +41,10 @@ function fit() {
   $('stage').style.setProperty('--colw', `${Math.round(SH * 9 / 16)}px`);
   $('stage').style.height = `${SH}px`;
   $('stage').classList.toggle('short', SH < 740);
-  $('stage').style.transform = `scale(${qs.has('frame') ? 1 : s})`;
+  // zoom, not transform: scale. A transform scales a picture already drawn at 1x, so anything moving
+  // (Ken Burns, fades) went soft; zoom lays the stage out at the screen's real resolution
+  $('stage').style.transform = 'none';
+  $('stage').style.zoom = qs.has('frame') ? 1 : s;
   document.querySelectorAll('.photo .m').forEach(img => img.naturalWidth && placePhoto(img));
 }
 addEventListener('resize', () => fit());
@@ -472,6 +475,8 @@ function frame(now, frozen) {
           reelVoice = !v.paused;
         } else if (v.paused && !pausedAt) v.play().catch(() => {});
       } else if (v && sh.sound && j !== cur && !v.paused) { v.pause(); v.currentTime = 0; }
+      // the next silent clip starts a shot early, hidden underneath, so the cut never waits on a cold video
+      else if (v && !sh.sound && j === cur + 1 && !frozen && ri === i && phase === 'card' && v.paused && !pausedAt) v.play().catch(() => {});
     });
 
     const big = r.shots[cur].querySelector('[data-count]');

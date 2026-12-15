@@ -59,7 +59,7 @@ function coverMap(img) {
 export class Scene {
   constructor(canvas, art) {
     this.c = canvas; this.art = art;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, (window.devicePixelRatio || 1) * (parseFloat(canvas.closest('#stage')?.style.zoom) || 1));   // the stage's zoom too
     canvas.width = W * dpr; canvas.height = H * dpr;
     this.x = canvas.getContext('2d'); this.x.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.debug = new URLSearchParams(location.search).has('debug');
