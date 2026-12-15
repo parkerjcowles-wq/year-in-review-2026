@@ -461,7 +461,8 @@ function frame(now, frozen) {
           const kp = frozen ? frozen.k : clamp((now - start0) / (PACE.SHOT + 900)), ep = reduce ? 0.5 : eio(kp) * 0.55 + kp * 0.45;
           m.style.transform = `translateX(${-ov * (pa + (pb - pa) * ep)}px) scale(${1 + (sc - 1) * 0.3})`;
         } else if (bg) {
-          bg.style.transform = `translate(${tx}%, ${ty}%) scale(${1.25 + (sc - 1)})`;
+          // on a wide screen the blurred field holds still: a moving blur is redrawn every frame
+          bg.style.transform = isWide() ? 'scale(1.25)' : `translate(${tx}%, ${ty}%) scale(${1.25 + (sc - 1)})`;
           m.style.transform = `translate(${tx * 0.25}%, ${ty * 0.25}%) scale(${1 + (sc - 1) * 0.3})`;
         } else m.style.transform = `translate(${tx}%, ${ty}%) scale(${sc})`;
       }
@@ -470,13 +471,20 @@ function frame(now, frozen) {
         if (sh.sound) {
           // a real clip with its own sound: plays once from the top, over a lowered score
           if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); }
+          if (v.dataset.rew) { delete v.dataset.rew; v.currentTime = 0; }
           v.muted = !soundOn; v.volume = 0.8;
           if (v.paused && !v.ended && since >= 0 && !pausedAt) v.play().catch(() => {});
           reelVoice = !v.paused;
         } else if (v.paused && !pausedAt) v.play().catch(() => {});
-      } else if (v && sh.sound && j !== cur && !v.paused) { v.pause(); v.currentTime = 0; }
+      } else if (v && sh.sound && j !== cur && !v.paused) { v.pause(); v.dataset.rew = 1; }   // rewound next time: a seek mid-fade stalls the frame
+      // the next shot gets ready while this one plays: its photo decoded, its sound clip loading
+      if (j === cur + 1 && ri === i && phase === 'card' && !frozen && !el.dataset.ready) {
+        el.dataset.ready = 1;
+        const im = el.querySelector('img.m'); if (im) { im.loading = 'eager'; im.decode?.().catch(() => {}); }
+        if (v && sh.sound && v.preload !== 'auto') { v.preload = 'auto'; v.load(); }
+      }
       // the next silent clip starts a shot early, hidden underneath, so the cut never waits on a cold video
-      else if (v && !sh.sound && j === cur + 1 && !frozen && ri === i && phase === 'card' && v.paused && !pausedAt) v.play().catch(() => {});
+      if (v && !sh.sound && j === cur + 1 && !frozen && ri === i && phase === 'card' && v.paused && !pausedAt) v.play().catch(() => {});
     });
 
     const big = r.shots[cur].querySelector('[data-count]');
