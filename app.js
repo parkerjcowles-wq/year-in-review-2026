@@ -399,8 +399,15 @@ function frame(now, frozen) {
     } else if (s.skipCatch || onScene) film.idle(i);   // the water keeps moving behind a see-through shot
     else film.hold(i);
     scene.draw({ from, to: s.chapter, mix, t, catchP: null, hero: s.hero, kind: s.kind, plain: true });
+    // wide screen: the film is a centre column and the photo after it is wider, so a straight dissolve
+    // double-exposes the column's hard edges over the photo. The film goes out under the light first.
+    // (the still plate drawn under the film goes with it)
+    const out = phase === 'catching' && isWide() ? 1 - eio(seg(st.reveal, 0.15, 0.55)) : 1;
+    if (out < 1) film.show(i, out);
+    $('sea').style.opacity = out;
   } else {
     film.show(-1, 0);
+    $('sea').style.opacity = 1;
     if (phase === 'catching') {
       p = frozen ? frozen.p : clamp((now - catchStart) / (reduce ? 1 : s.hero ? CATCH_MS.hero : CATCH_MS.normal));
       if (!frozen && p >= 1) story.catchDone();
@@ -445,7 +452,7 @@ function frame(now, frozen) {
     const leaving = ri === prevIdx && ri !== i && (phase === 'scene' || entering) && chapterSwap >= 0 && !frozen;
     if (leaving) o = 1 - eio(seg(mix, 0, 0.45));   // the last photo clears first
     if (ri === i && phase === 'card') o = 1;
-    if (ri === i && phase === 'catching') o = clip ? eio(seg(st.reveal, 0.12, 0.75)) : eio(seg(st.reveal, 0.42, 0.9));
+    if (ri === i && phase === 'catching') o = clip ? (isWide() ? eio(seg(st.reveal, 0.42, 0.9)) : eio(seg(st.reveal, 0.12, 0.75))) : eio(seg(st.reveal, 0.42, 0.9));
     r.el.style.opacity = o;
     r.el.style.visibility = o ? 'visible' : 'hidden';
     if (!o) { r.shots.forEach(el => { const v = el.querySelector('video'); if (v && !v.paused) { v.pause(); if (STORY[ri].shots[r.shots.indexOf(el)].sound) v.currentTime = 0; } }); return; }
@@ -455,9 +462,13 @@ function frame(now, frozen) {
 
     r.shots.forEach((el, j) => {
       let a = 0;
-      if (j === cur) a = frozen ? 1 : j === 0 ? (entering && ri === i ? eio(clamp(since / XFADE_MS)) : 1) : eio(clamp(since / XFADE_MS));
+      // wide screen, a clip (centre column) next to a photo (wider): a straight dissolve double-exposes the
+      // column's hard edges, so the outgoing shot dips out before the incoming one comes up
+      const dip = isWide() && cur > 0 && !!STORY[ri].shots[cur].video !== !!STORY[ri].shots[cur - 1].video;
+      const xf = clamp(since / XFADE_MS);
+      if (j === cur) a = frozen ? 1 : j === 0 ? (entering && ri === i ? eio(xf) : 1) : dip ? eio(seg(xf, 0.35, 1)) : eio(xf);
       // the outgoing shot stays underneath the incoming one; under a see-through scene shot it fades away
-      else if (j === cur - 1 && !frozen) a = STORY[ri].shots[cur].scene ? 1 - eio(clamp(since / XFADE_MS)) : 1;
+      else if (j === cur - 1 && !frozen) a = dip ? 1 - eio(seg(xf, 0, 0.65)) : STORY[ri].shots[cur].scene ? 1 - eio(xf) : 1;
       el.style.opacity = a;
       el.style.zIndex = j === cur ? 2 : 1;
       el.classList.toggle('live', j === cur && phase === 'card' && since > (j === 0 ? 200 : 600));
