@@ -34,7 +34,15 @@ export function createFilm(root, story) {
       });
       fv.addEventListener('ended', () => {
         const go = () => { v.play().catch(() => {}); fv.classList.add('done'); f.doneAt = performance.now(); };
-        v.seeking ? v.addEventListener('seeked', go, { once: true }) : go();
+        if (v.readyState >= 2) { v.seeking ? v.addEventListener('seeked', go, { once: true }) : go(); return; }
+        // the loop isn't loaded yet (slow network): the shot holds its last frame until it is, so the
+        // fade never reveals an empty frame
+        if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); }
+        // (skipped if the chapter was left meanwhile: show() rewound the shot, so it is no longer ended)
+        v.addEventListener('loadeddata', () => {
+          if (!fv.ended) return;
+          v.addEventListener('seeked', () => { if (fv.ended) go(); }, { once: true }); v.currentTime = v.duration / 2;
+        }, { once: true });
       });
       fv.addEventListener('play', () => { if (fv.currentTime < 1) cued = false; });
       wrap.appendChild(fv);
@@ -51,7 +59,9 @@ export function createFilm(root, story) {
       // while it plays, the rest wait until they're one chapter away
       const load = el => { if (el && el.preload !== 'auto') { el.preload = 'auto'; el.load(); } };
       const f = films[i], n = films[i + 1];
-      if (f && f.fv) { load(f.fv); if (f.fv.readyState < 4) return; }   // the shot on screen comes first
+      // the shot on screen comes first; once it can play through (3: a network stream may never report
+      // 4, fully buffered), its loop and the next chapter's shot load
+      if (f && f.fv) { load(f.fv); if (f.fv.readyState < 3) return; }
       if (f) load(f.v);
       if (n) load(n.fv || n.v);
     },
