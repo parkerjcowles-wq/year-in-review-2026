@@ -127,6 +127,20 @@ const film = createFilm($('film'), STORY);
 // wide screens: the vertical films and clips sit in a centre column; a tiny canvas, blurred by CSS, fills
 // the sides with the moving colours of whatever is playing
 document.querySelectorAll('#film .film').forEach(w => w.insertAdjacentHTML('afterbegin', '<canvas class="amb" width="48" height="27"></canvas>'));
+// a file the host fails to serve (a passing 503) is asked for again, up to 3 times, so one bad
+// response never leaves a blank shot for the whole viewing
+const retry = el => {
+  let n = 0;
+  const again = () => {
+    if (n >= 3 || !el.getAttribute('src')) return;
+    n++;
+    const u = el.getAttribute('src').replace(/[?&]r=\d+$/, '');
+    setTimeout(() => { el.src = `${u}${u.includes('?') ? '&' : '?'}r=${n}`; }, 700 * n);
+  };
+  el.addEventListener('error', again);
+  if (el.tagName === 'IMG' && el.complete && el.getAttribute('src') && !el.naturalWidth) again();
+};
+document.querySelectorAll('img, video').forEach(retry);
 const ambs = [...document.querySelectorAll('canvas.amb')].map(c => ({ c, x: c.getContext('2d'), layer: c.closest('.film, .shot'), vids: [...c.parentElement.querySelectorAll('video')] }));
 function drawAmb() {
   if (!isWide()) return;
@@ -265,6 +279,7 @@ $('end').innerHTML = `<div class="e-head">2026 · The year on one screen</div><d
   <div class="e-pic"><img src="${SUMMARY.img}" alt="" loading="lazy"><span>${SUMMARY.imgKicker}</span></div>
   <ul>${SUMMARY.rows.map(([k, v, u]) => `<li><small>${k}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}</li>`).join('')}</ul>
   <div class="e-foot"><span class="moonline">Parker Cowles</span><button id="replay" type="button">Replay</button></div>`;
+$('end').querySelectorAll('img').forEach(retry);
 $('replay').addEventListener('pointerup', e => { e.stopPropagation(); location.reload(); });
 $('replay').addEventListener('pointerdown', e => e.stopPropagation());
 
