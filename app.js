@@ -1,8 +1,8 @@
 import { createStory } from './engine.js';
 import { Scene, breachPos, seg, eo, eio, clamp } from './scene.js';
 import { loadArt } from './assets.js';
-import { STORY, SUMMARY } from './story.js';
-import { createFilm, coverPoint } from './film.js?v=12-16';
+import { STORY, SUMMARY } from './story.js?v=12-16b';
+import { createFilm, coverPoint } from './film.js?v=12-16b';
 import { PACE, holdFor, cue } from './director.js';
 
 const qs = new URLSearchParams(location.search);
